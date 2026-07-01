@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  WAITER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  DISABLED
+}
+
+enum OrderStatus {
+  OPEN
+  PAID
+  CANCELLED
+}
+
+model User {
+  id String @id @default(uuid())
+
+  fullName String @db.VarChar(100)
+
+  username String @unique @db.VarChar(50)
+
+  passwordHash String
+
+  role Role
+
+  status UserStatus @default(ACTIVE)
+
+  lastLoginAt DateTime?
+
+  createdById String?
+
+  createdBy User? @relation("CreatedUsers", fields: [createdById], references: [id])
+
+  createdUsers User[] @relation("CreatedUsers")
+
+  refreshTokens RefreshToken[]
+
+  orders Order[] @relation("WaiterOrders")
+
+  occupiedTables Table[]
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+
+  @@index([role])
+  @@index([status])
+}
+
+model RefreshToken {
+  id String @id @default(uuid())
+
+  userId String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tokenHash String
+
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+
+  revokedAt DateTime?
+
+  @@index([userId])
+}
+
+model Table {
+  id String @id @default(uuid())
+
+  number Int @unique
+
+  capacity Int
+
+  status TableStatus @default(AVAILABLE)
+
+  occupiedById String?
+
+  occupiedBy User? @relation(fields: [occupiedById], references: [id])
+
+  occupiedAt DateTime?
+
+  orders Order[]
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+model Category {
+  id String @id @default(uuid())
+
+  name String @unique
+
+  slug String @unique
+
+  imageUrl String?
+
+  isActive Boolean @default(true)
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id String @id @default(uuid())
+
+  name String
+
+  slug String @unique
+
+  description String?
+
+  price Decimal @db.Decimal(10, 2)
+
+  imageUrl String?
+
+  isAvailable Boolean @default(true)
+
+  categoryId String
+
+  category Category @relation(fields: [categoryId], references: [id])
+
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([isAvailable])
+}
+
+model RestaurantSettings {
+  id String @id @default(uuid())
+
+  serviceFeePercent Decimal @db.Decimal(5, 2)
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+}
+
+model Order {
+  id String @id @default(uuid())
+
+  tableId String
+
+  table Table @relation(fields: [tableId], references: [id])
+
+  waiterId String
+
+  waiter User @relation("WaiterOrders", fields: [waiterId], references: [id])
+
+  status OrderStatus @default(OPEN)
+
+  subtotal Decimal @db.Decimal(10, 2)
+
+  serviceFee Decimal @db.Decimal(10, 2)
+
+  total Decimal @db.Decimal(10, 2)
+
+  items OrderItem[]
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  @@index([tableId])
+  @@index([waiterId])
+  @@index([status])
+}
+
+model OrderItem {
+  id String @id @default(uuid())
+
+  orderId String
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+
+  product Product @relation(fields: [productId], references: [id])
+
+  quantity Int
+
+  unitPrice Decimal @db.Decimal(10, 2)
+
+  totalPrice Decimal @db.Decimal(10, 2)
+
+  @@index([orderId])
+  @@index([productId])
+}
